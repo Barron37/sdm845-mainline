@@ -30235,4 +30235,5 @@ S:	Unmaintained
 F:	sound/soc/qcom/qdsp6/q6cvs.c
 F:	sound/soc/qcom/qdsp6/q6cvp.c
 F:	sound/soc/qcom/qdsp6/q6mvm.c
+F:	sound/soc/qcom/qdsp6/q6voice.c
 F:	sound/soc/qcom/qdsp6/q6voice-common.c
