@@ -994,6 +994,7 @@ properties:
               - thundercomm,db845c
               - xiaomi,beryllium
               - xiaomi,beryllium-ebbg
+              - xiaomi,beryllium-tianma-focaltech
               - xiaomi,polaris
           - const: qcom,sdm845
 
