@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-2.0+
 // Generated with linux-mdss-dsi-panel-driver-generator from vendor device tree:
 // Copyright (c) 2025, The Linux Foundation. All rights reserved.
 
@@ -22,13 +22,12 @@ static const struct regulator_bulk_data sw49410_supplies[] = {
 	{ .supply = "vsn"},
 };
 
-
 struct sw49410_panel {
 	struct drm_panel panel;
 	struct mipi_dsi_device *dsi;
 	struct drm_dsc_config dsc;
 
-	struct regulator_bulk_data* supplies;
+	struct regulator_bulk_data *supplies;
 
 	struct gpio_desc *reset_gpio;
 };
@@ -54,7 +53,6 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
 	struct drm_dsc_picture_parameter_set pps;
 
-
 	mipi_dsi_dcs_set_tear_on_multi(&dsi_ctx, MIPI_DSI_DCS_TEAR_MODE_VBLANK);
 	mipi_dsi_dcs_set_page_address_multi(&dsi_ctx, 0x0000, 0x0c2f);
 	mipi_dsi_dcs_set_display_brightness_multi(&dsi_ctx, 0x00ff);
@@ -64,15 +62,15 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 				     0x00);
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_WRITE_POWER_SAVE, 0x81);
 
-	/*Manufacturer protection*/
+	/* Manufacturer protection */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0xac);
 
-	/*Source Control*/
+	/* Source Control */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb3,
 				     0x04, 0x04, 0x28, 0x08, 0x5a, 0x12, 0x23,
 				     0x02);
 
-	/*Gate & Mux Control*/
+	/* Gate & Mux Control */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb4,
 				     0x11, 0x04, 0x02, 0x02, 0x02, 0x02, 0x02,
 				     0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0xd0,
@@ -80,16 +78,16 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 				     0x10, 0x18, 0x25, 0x24, 0x00, 0x00, 0x00,
 				     0x00, 0x00, 0x00);
 
-	/*Sync Setup*/
+	/* Sync Setup */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb5,
 				     0x2e, 0x0f, 0x10, 0xc0, 0x00, 0x10, 0xc0,
 				     0x00);
 
-	/*Panel Setting*/
+	/* Panel Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb6,
 				     0x03, 0x05, 0x0b, 0xb3, 0x30);
 
-	/*Touch Timing Control*/
+	/* Touch Timing Control */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb8,
 				     0x57, 0x02, 0x90, 0x40, 0x5d, 0xd0, 0x05,
 				     0x00, 0x00, 0x18, 0x22, 0x04, 0x01, 0x02,
@@ -97,66 +95,66 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 				     0x18, 0x22, 0x04, 0x01, 0x08, 0x00, 0x3a,
 				     0x86, 0x83, 0x00);
 
-	/*Touch Source Setting*/
+	/* Touch Source Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb9,
 				     0x64, 0x64, 0x2a, 0x3f, 0xee);
 
-	/*DSC Configuration*/
+	/* DSC Configuration */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xba,
 				     0x3d, 0x1f, 0x01, 0xff, 0x01, 0x3c, 0x1f,
 				     0x01, 0xff, 0x01, 0x00);
 
-	/*Low Rate Refresh Setting*/
+	/* Low Rate Refresh Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xbc, 0x00, 0x00, 0x00, 0x90);
 
-	/*Black Frame Setting*/
+	/* Black Frame Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xbd, 0x00, 0x00);
 
 	/* U2 Corner Down */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xbf, 0x4f, 0x02);
 
-	/*Internal Oscillator Setting*/
+	/* Internal Oscillator Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc0,
 				     0x00, 0x04, 0x18, 0x07, 0x11, 0x11, 0x3c,
 				     0x00, 0x0a, 0x0a);
 
-	/*Power Control1*/
+	/* Power Control1 */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc1,
 				     0x01, 0x00, 0xf0, 0xc2, 0xcf, 0x0c);
 
-	/*Power Control2*/
+	/* Power Control2 */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc2,
 				     0xcc, 0x44, 0x44, 0x20, 0x22, 0x26, 0x21,
 				     0x00);
 
-	/*Power Control3*/
+	/* Power Control3 */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc3,
 				     0x92, 0x11, 0x09, 0x09, 0x11, 0xcc, 0x02,
 				     0x02, 0xa4, 0xa4, 0x02, 0xa2, 0x38, 0x28,
 				     0x14, 0x40, 0x38, 0xc0);
 
-	/*Vcom Setting*/
+	/* Vcom Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc4, 0x26, 0x00);
 
-	/*Power Sequence Option Configuration*/
+	/* Power Sequence Option Configuration */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xc9,
 				     0x05, 0x5d, 0x03, 0x04, 0x00);
 
-	/*Abrupt Power Off Control*/
+	/* Abrupt Power Off Control */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xca, 0x9b, 0x10);
 
-	/*LFD Control*/
+	/* LFD Control */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcb,
 				     0xf3, 0x90, 0x3d, 0x30, 0xcc);
 
-	/*Tail TFT Setting*/
+	/* Tail TFT Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcc,
 				     0x00, 0x40, 0x50, 0x90, 0x41);
 
-	/*U2 Option*/
+	/* U2 Option */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xce, 0x00, 0x00);
 
-	/*Gamma*/
+	/* Gamma */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd0,
 				     0x12, 0x05, 0x20, 0x1b, 0x2c, 0x28, 0x3f,
 				     0x3d, 0x4f, 0x4f, 0x66, 0x66, 0x6e, 0x6e,
@@ -236,7 +234,7 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 	/* MPLUS Control */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd3, 0x12, 0x01, 0x00, 0x00);
 
-	/*Mplus Setting*/
+	/* MPLUS Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd4,
 				     0xdc, 0x5f, 0x9c, 0xbe, 0x39, 0x39, 0x39,
 				     0x47, 0x48, 0x48, 0x48, 0x3a, 0x00, 0x03,
@@ -261,7 +259,7 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 				     0x1c, 0xe1, 0x00, 0xff, 0xe0, 0xc8, 0xc8,
 				     0x41, 0x8f);
 
-	/*Notch Up Gradation*/
+	/* Notch Up Gradation */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xad,
 				     0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x06,
 				     0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06,
@@ -269,7 +267,7 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 				     0xf0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 				     0xff, 0xff, 0xff, 0xff);
 
-	/*Notch Down Gradation*/
+	/* Notch Down Gradation */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xae,
 				     0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x06,
 				     0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06,
@@ -277,27 +275,27 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 				     0xf0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 				     0xff, 0xff, 0xff, 0xff);
 
-	/*GIP Setting*/
+	/* GIP Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe5,
 				     0x0b, 0x0a, 0x0c, 0x00, 0x02, 0x04, 0x06,
 				     0x08, 0x0f, 0x1b, 0x02, 0x1a, 0x1a, 0x0b,
 				     0x0a, 0x0c, 0x01, 0x03, 0x05, 0x07, 0x09,
 				     0x10, 0x1b, 0x03, 0x1a, 0x1a);
 
-	/*Mux Setting*/
+	/* Mux Setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe6,
 				     0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
 				     0x18, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16,
 				     0x17, 0x18);
 
-	/*Test1*/
+	/* Test1 */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xed,
 				     0x21, 0x49, 0x00, 0x00, 0x00, 0x00);
 
-	/*BLU Control*/
+	/* BLU Control */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_WRITE_POWER_SAVE, 0x81);
 
-	/*Sharpness*/
+	/* Sharpness */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf3,
 				     0x00, 0x01, 0x00, 0x0d, 0x00);
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf4,
@@ -309,7 +307,7 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 				     0x00, 0xc7, 0xcf, 0xd8, 0xe1, 0xea, 0xf3,
 				     0xf9, 0xff);
 
-	/*Gamma Correction*/
+	/* Gamma Correction */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf5, 0x00);
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf6,
 				     0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40,
@@ -324,7 +322,7 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 				     0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 				     0x00, 0x00);
 
-	/*BLU PWM Control*/
+	/* BLU PWM Control */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfc,
 				     0x13, 0x70, 0xd0, 0x26, 0x30, 0x7c, 0x02,
 				     0xff, 0x12, 0x22, 0x22, 0x10, 0x00);
@@ -332,7 +330,7 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
 	mipi_dsi_msleep(&dsi_ctx, 135);
 
-	// Black frame setting
+	/* Black frame setting */
 	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xbd, 0x01, 0x05);
 
 	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
@@ -341,10 +339,9 @@ static int sw49410_panel_program(struct sw49410_panel *ctx)
 	ctx->dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
 
 	drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
+	mipi_dsi_picture_parameter_set_multi(&dsi_ctx, &pps);
 
 	ctx->dsi->mode_flags |= MIPI_DSI_MODE_LPM;
-
-	mipi_dsi_picture_parameter_set_multi(&dsi_ctx, &pps);
 
 	mipi_dsi_compression_mode_ext_multi(&dsi_ctx, true, MIPI_DSI_COMPRESSION_DSC, 1);
 
@@ -379,13 +376,12 @@ static int sw49410_panel_prepare(struct drm_panel *panel)
 	sw49410_panel_reset(ctx);
 
 	ret = sw49410_panel_program(ctx);
-	if (ret) {
+	if (ret)
 		goto poweroff;
-	}
 
 	return 0;
 
-poweroff: 
+poweroff:
 	gpiod_set_value(ctx->reset_gpio, 1);
 	regulator_bulk_disable(ARRAY_SIZE(sw49410_supplies), ctx->supplies);
 	return ret;
@@ -395,7 +391,6 @@ static int sw49410_panel_unprepare(struct drm_panel *panel)
 {
 	struct sw49410_panel *ctx = to_sw49410_panel(panel);
 
-	gpiod_set_value(ctx->reset_gpio, 1);
 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
 
 	mipi_dsi_dcs_set_display_off_multi(&dsi_ctx);
@@ -444,15 +439,11 @@ static int sw49410_panel_probe(struct mipi_dsi_device *dsi)
 
 	ctx = devm_drm_panel_alloc(&dsi->dev, __typeof(*ctx), panel,
 				   &sw49410_panel_funcs, DRM_MODE_CONNECTOR_DSI);
-
 	if (IS_ERR(ctx))
 		return PTR_ERR(ctx);
 
 	ret = devm_regulator_bulk_get_const(dev, ARRAY_SIZE(sw49410_supplies),
-		sw49410_supplies,
-		&ctx->supplies
-	);
-
+					    sw49410_supplies, &ctx->supplies);
 	if (ret < 0)
 		return dev_err_probe(dev, ret, "Failed to get regulators\n");
 
@@ -469,15 +460,13 @@ static int sw49410_panel_probe(struct mipi_dsi_device *dsi)
 	dsi->mode_flags = MIPI_DSI_MODE_VIDEO_BURST |
 			  MIPI_DSI_CLOCK_NON_CONTINUOUS;
 
-	drm_panel_init(&ctx->panel, dev, &sw49410_panel_funcs,
-		       DRM_MODE_CONNECTOR_DSI);
 	ctx->panel.prepare_prev_first = true;
 
 	ret = drm_panel_of_backlight(&ctx->panel);
 	if (ret)
 		return dev_err_probe(dev, ret, "Failed to get backlight\n");
 
-	drm_panel_add(&ctx->panel);
+	devm_drm_panel_add(dev, &ctx->panel);
 
 	/* This panel only supports DSC; unconditionally enable it */
 	dsi->dsc = &ctx->dsc;
@@ -494,22 +483,15 @@ static int sw49410_panel_probe(struct mipi_dsi_device *dsi)
 	ctx->dsc.bits_per_pixel = 8 << 4; /* 4 fractional bits */
 	ctx->dsc.block_pred_enable = true;
 
-	return mipi_dsi_attach(dsi);
-}
+	ret = devm_mipi_dsi_attach(dev, dsi);
+	if (ret)
+		return dev_err_probe(dev, ret, "Failed to attach to mipi dsi bus\n");
 
-static void sw49410_panel_remove(struct mipi_dsi_device *dsi)
-{
-	struct sw49410_panel *ctx = mipi_dsi_get_drvdata(dsi);
-	int ret;
-
-	ret = mipi_dsi_detach(dsi);
-	if (ret < 0)
-		dev_err(&dsi->dev, "Failed to detach from DSI host: %d\n", ret);
-
-	drm_panel_remove(&ctx->panel);
+	return ret;
 }
 
 static const struct of_device_id sw49410_of_match[] = {
+	{ .compatible = "lg,sw49410" },
 	{ .compatible = "lg,sw49410-lh609qh1" },
 	{ /* sentinel */ }
 };
@@ -517,14 +499,13 @@ MODULE_DEVICE_TABLE(of, sw49410_of_match);
 
 static struct mipi_dsi_driver sw49410_panel_driver = {
 	.driver = {
-		.name = "panel-lg-sw49410-lh609qh1",
+		.name = "panel-lg-sw49410",
 		.of_match_table = sw49410_of_match,
 	},
 	.probe = sw49410_panel_probe,
-	.remove = sw49410_panel_remove,
 };
 module_mipi_dsi_driver(sw49410_panel_driver);
 
-MODULE_AUTHOR("Amir Dahan <system64fumo@protonmail.com>");
-MODULE_DESCRIPTION("DRM driver for LG LH609QH1 DSI Panel with SW49410 controller");
-MODULE_LICENSE("GPL v2");
+MODULE_AUTHOR("Amir Dahan <system64fumo@tuta.io>");
+MODULE_DESCRIPTION("DRM driver for LG DSI Panel with SW49410 controller");
+MODULE_LICENSE("GPL");
