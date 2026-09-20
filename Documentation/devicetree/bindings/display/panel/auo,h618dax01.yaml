@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/display/panel/auo,h618dax01.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: AU Optronics H618DAX01 MIPI-DSI LCD panel
+
+maintainers:
+  - Saswata Bhattacharya <bunty.saswata@gmail.com>
+
+description: |
+  The AUO H618DAX01 is a 6.2-inch FHD+ (1080x2246) TFT LCD display panel
+  operating in MIPI-DSI video mode. It is found on the ASUS ZenFone 5Z (ZS620KL).
+  The backlight is managed through Qualcomm WLED.
+
+allOf:
+  - $ref: panel-common.yaml#
+
+properties:
+  compatible:
+    const: auo,h618dax01
+
+  reg:
+    maxItems: 1
+    description: DSI virtual channel of the peripheral
+
+  vddio-supply:
+    description: 1.8V I/O supply regulator
+
+  vddpos-supply:
+    description: positive boost (+5.5V) supply regulator
+
+  vddneg-supply:
+    description: negative boost (-5.5V) supply regulator
+
+  reset-gpios: true
+  backlight: true
+  port: true
+
+required:
+  - compatible
+  - reg
+  - vddio-supply
+  - vddpos-supply
+  - vddneg-supply
+  - reset-gpios
+  - port
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/gpio/gpio.h>
+
+    dsi {
+      #address-cells = <1>;
+      #size-cells = <0>;
+
+      panel@0 {
+        compatible = "auo,h618dax01";
+        reg = <0>;
+
+        vddio-supply = <&vreg_l14a_1p88>;
+        vddpos-supply = <&lab>;
+        vddneg-supply = <&ibb>;
+
+        reset-gpios = <&tlmm 6 GPIO_ACTIVE_LOW>;
+        backlight = <&pmi8998_wled>;
+
+        port {
+          panel_in_0: endpoint {
+            remote-endpoint = <&dsi0_out>;
+          };
+        };
+      };
+    };
