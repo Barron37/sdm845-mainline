@@ -967,6 +967,7 @@ properties:
               - google,blueline
               - google,crosshatch
               - huawei,planck
+              - asus,zs620kl
               - lenovo,yoga-c630
               - lg,judyln
               - lg,judyp
