@@ -9,6 +9,7 @@
 #include <linux/of.h>
 #include <linux/delay.h>
 #include <linux/regulator/consumer.h>
+#include <drm/drm_panel.h>
 #include "rmi_driver.h"
 
 #define BUFFER_SIZE_INCREMENT 32
@@ -27,6 +28,7 @@
  *
  * @supplies: Array of voltage regulators
  * @startup_delay: Milliseconds to pause after powering up the regulators
+ * @panel_follower: Tracks the display panel the sensor is powered with
  */
 struct rmi_i2c_xport {
 	struct rmi_transport_dev xport;
@@ -40,6 +42,8 @@ struct rmi_i2c_xport {
 
 	struct regulator_bulk_data supplies[2];
 	u32 startup_delay;
+
+	struct drm_panel_follower panel_follower;
 };
 
 #define RMI_PAGE_SELECT_REGISTER 0xff
@@ -198,6 +202,59 @@ static void rmi_i2c_unregister_transport(void *data)
 	rmi_unregister_transport_device(&rmi_i2c->xport);
 }
 
+static struct rmi_device *rmi_i2c_bound_rmi_dev(struct rmi_i2c_xport *rmi_i2c)
+{
+	struct rmi_device *rmi_dev = rmi_i2c->xport.rmi_dev;
+
+	if (!rmi_dev || !rmi_dev->dev.driver)
+		return NULL;
+
+	return rmi_dev;
+}
+
+static int rmi_i2c_panel_prepared(struct drm_panel_follower *follower)
+{
+	struct rmi_i2c_xport *rmi_i2c =
+		container_of(follower, struct rmi_i2c_xport, panel_follower);
+	struct rmi_device *rmi_dev = rmi_i2c_bound_rmi_dev(rmi_i2c);
+	int error;
+
+	if (!rmi_dev)
+		return 0;
+
+	msleep(rmi_i2c->startup_delay);
+
+	error = rmi_driver_resume(rmi_dev, false);
+	if (error)
+		dev_warn(&rmi_i2c->client->dev,
+			 "Failed to resume after panel prepare: %d\n", error);
+
+	return 0;
+}
+
+static int rmi_i2c_panel_unpreparing(struct drm_panel_follower *follower)
+{
+	struct rmi_i2c_xport *rmi_i2c =
+		container_of(follower, struct rmi_i2c_xport, panel_follower);
+	struct rmi_device *rmi_dev = rmi_i2c_bound_rmi_dev(rmi_i2c);
+	int error;
+
+	if (!rmi_dev)
+		return 0;
+
+	error = rmi_driver_suspend(rmi_dev, false);
+	if (error)
+		dev_warn(&rmi_i2c->client->dev,
+			 "Failed to suspend before panel unprepare: %d\n", error);
+
+	return 0;
+}
+
+static const struct drm_panel_follower_funcs rmi_i2c_panel_follower_funcs = {
+	.panel_prepared = rmi_i2c_panel_prepared,
+	.panel_unpreparing = rmi_i2c_panel_unpreparing,
+};
+
 static int rmi_i2c_probe(struct i2c_client *client)
 {
 	struct rmi_device_platform_data *pdata;
@@ -283,6 +340,15 @@ static int rmi_i2c_probe(struct i2c_client *client)
 					  rmi_i2c);
 	if (error)
 		return error;
+
+	if (drm_is_panel_follower(&client->dev)) {
+		rmi_i2c->panel_follower.funcs = &rmi_i2c_panel_follower_funcs;
+		error = devm_drm_panel_add_follower(&client->dev,
+						    &rmi_i2c->panel_follower);
+		if (error)
+			return dev_err_probe(&client->dev, error,
+					     "failed to follow panel\n");
+	}
 
 	return 0;
 }
