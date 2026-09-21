@@ -57,6 +57,13 @@ properties:
   vdd-supply: true
   vio-supply: true
 
+  panel:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description:
+      Display panel the touch controller is powered together with. When
+      present the controller is suspended before the panel is unprepared
+      and resumed after it is prepared again.
+
   rmi4-f01@1:
     type: object
     additionalProperties: false
