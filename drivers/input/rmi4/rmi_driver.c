@@ -369,6 +369,33 @@ static void rmi_driver_set_input_name(struct rmi_device *rmi_dev,
 	input->name = name;
 }
 
+static int rmi_driver_rearm_attention(struct rmi_device *rmi_dev)
+{
+	const struct rmi_device_platform_data *pdata = rmi_get_platform_data(rmi_dev);
+	struct rmi_driver_data *data = dev_get_drvdata(&rmi_dev->dev);
+	u8 f01_ctrl0;
+
+	if (!pdata->pdt_fallback_size)
+		return 0;
+
+	return rmi_read(rmi_dev, data->f01_container->fd.control_base_addr,
+			&f01_ctrl0);
+}
+
+static int rmi_driver_write_irq_mask(struct rmi_device *rmi_dev)
+{
+	struct rmi_driver_data *data = dev_get_drvdata(&rmi_dev->dev);
+	int error;
+
+	error = rmi_write_block(rmi_dev,
+				data->f01_container->fd.control_base_addr + 1,
+				data->new_irq_mask, data->num_of_irq_regs);
+	if (error < 0)
+		return error;
+
+	return rmi_driver_rearm_attention(rmi_dev);
+}
+
 static int rmi_driver_set_irq_bits(struct rmi_device *rmi_dev,
 				   unsigned long *mask)
 {
@@ -380,9 +407,7 @@ static int rmi_driver_set_irq_bits(struct rmi_device *rmi_dev,
 	bitmap_or(data->new_irq_mask,
 		  data->current_irq_mask, mask, data->irq_count);
 
-	error = rmi_write_block(rmi_dev,
-			data->f01_container->fd.control_base_addr + 1,
-			data->new_irq_mask, data->num_of_irq_regs);
+	error = rmi_driver_write_irq_mask(rmi_dev);
 	if (error < 0) {
 		dev_err(dev, "%s: Failed to change enabled interrupts!",
 							__func__);
@@ -411,9 +436,7 @@ static int rmi_driver_clear_irq_bits(struct rmi_device *rmi_dev,
 	bitmap_andnot(data->new_irq_mask,
 		  data->current_irq_mask, mask, data->irq_count);
 
-	error = rmi_write_block(rmi_dev,
-			data->f01_container->fd.control_base_addr + 1,
-			data->new_irq_mask, data->num_of_irq_regs);
+	error = rmi_driver_write_irq_mask(rmi_dev);
 	if (error < 0) {
 		dev_err(dev, "%s: Failed to change enabled interrupts!",
 							__func__);

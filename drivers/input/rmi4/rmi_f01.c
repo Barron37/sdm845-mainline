@@ -645,10 +645,15 @@ static int rmi_f01_config(struct rmi_function *fn)
 static int rmi_f01_suspend(struct rmi_function *fn)
 {
 	struct f01_data *f01 = dev_get_drvdata(&fn->dev);
+	const struct rmi_device_platform_data *pdata =
+		rmi_get_platform_data(fn->rmi_dev);
 	int error;
 
 	f01->old_nosleep =
 		f01->device_control.ctrl0 & RMI_F01_CTRL0_NOSLEEP_BIT;
+	if (pdata->pdt_fallback_size)
+		return 0;
+
 	f01->device_control.ctrl0 &= ~RMI_F01_CTRL0_NOSLEEP_BIT;
 
 	f01->device_control.ctrl0 &= ~RMI_F01_CTRL0_SLEEP_MODE_MASK;
