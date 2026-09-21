@@ -515,8 +515,7 @@ static void rmi_driver_copy_pdt_to_fd(const struct pdt_entry *pdt,
 	fd->function_version = pdt->function_version;
 }
 
-static bool rmi_pdt_entry_is_valid(struct rmi_device *rmi_dev,
-				   struct pdt_scan_state *state, u8 fn)
+static bool rmi_pdt_function_is_known(u8 fn)
 {
 	switch (fn) {
 	case 0x01:
@@ -528,14 +527,23 @@ static bool rmi_pdt_entry_is_valid(struct rmi_device *rmi_dev,
 	case 0x3a:
 	case 0x54:
 	case 0x55:
-		if (state->pdts[fn] == true)
-			return false;
-		break;
+		return true;
 	default:
+		return false;
+	}
+}
+
+static bool rmi_pdt_entry_is_valid(struct rmi_device *rmi_dev,
+				   struct pdt_scan_state *state, u8 fn)
+{
+	if (!rmi_pdt_function_is_known(fn)) {
 		rmi_dbg(RMI_DEBUG_CORE, &rmi_dev->dev,
 			"PDT has unknown function number %#02x\n", fn);
 		return false;
 	}
+
+	if (state->pdts[fn])
+		return false;
 
 	state->pdts[fn] = true;
 	state->pdt_count++;
@@ -1055,9 +1063,11 @@ static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 		return retval;
 
 	/*
-	 * In some aftermerket touch ICs, the first PDT entry is empty and
-	 * the function number register is 0. If so, the driver
-	 * may have provide backup PDT entries.
+	 * In some aftermarket touch ICs the function number byte of the
+	 * PDT entries is unusable: either the first entry reads as empty
+	 * (function number 0), or the interrupt/version byte is repeated
+	 * in place of the function number. If so, the driver may provide
+	 * backup PDT entries.
 	 */
 
 	retval = rmi_read_block(rmi_dev, PDT_START_SCAN_LOCATION,
@@ -1068,14 +1078,19 @@ static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 		return retval;
 	}
 
-	if (!RMI4_END_OF_PDT(buf[5]))
+	if (rmi_pdt_function_is_known(buf[5]))
 		return 0;
 
 	/* List of known PDT entries per compatible. */
 	if (of_device_is_compatible(dev->of_node, "syna,rmi4-s3706b")) {
 		pdata->pdt_fallback_desc = rmi_s3706_fallback_pdt;
 		pdata->pdt_fallback_size = ARRAY_SIZE(rmi_s3706_fallback_pdt);
-	} else {
+		dev_info(dev, "First PDT entry has function number %#02x, using fallback PDT descriptors\n",
+			 buf[5]);
+		return 0;
+	}
+
+	if (RMI4_END_OF_PDT(buf[5])) {
 		dev_err(dev, "First PDT entry is empty and no backup values provided.\n");
 		return -EINVAL;
 	}
