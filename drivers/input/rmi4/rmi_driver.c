@@ -1040,7 +1040,7 @@ static int rmi_driver_remove(struct device *dev)
 }
 
 #ifdef CONFIG_OF
-static const u8 rmi_s3706_fallback_pdt[] = {34, 41, 01, 01, 12, 01};
+static const u8 rmi_s3706_fallback_pdt[] = {0x34, 0x41, 0x01, 0x01, 0x12, 0x01};
 
 static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 			       struct rmi_device_platform_data *pdata)
