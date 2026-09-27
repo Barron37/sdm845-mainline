@@ -715,3 +715,16 @@
 	qcom,snoc-host-cap-skip-quirk;
 	status = "okay";
 };
+
+&pmi8998_charger {
+	monitored-battery = <&battery>;
+
+	status = "okay";
+};
+
+&pmi8998_fg {
+	power-supplies = <&pmi8998_charger>;
+	monitored-battery = <&battery>;
+
+	status = "okay";
+};
