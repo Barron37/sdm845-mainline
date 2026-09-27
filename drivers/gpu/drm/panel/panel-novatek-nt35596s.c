@@ -479,6 +479,10 @@ static int nt35596s_panel_add(struct nt35596s_panel *pinfo)
 	drm_panel_init(&pinfo->base, dev, &panel_funcs, DRM_MODE_CONNECTOR_DSI);
 	pinfo->base.prepare_prev_first = true;
 
+	ret = drm_panel_of_backlight(&pinfo->base);
+	if (ret)
+		return dev_err_probe(dev, ret, "failed to get backlight\n");
+
 	drm_panel_add(&pinfo->base);
 
 	return 0;
