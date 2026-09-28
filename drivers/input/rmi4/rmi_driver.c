@@ -1058,9 +1058,15 @@ static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 		return retval;
 
 	/*
-	 * In some aftermerket touch ICs, the first PDT entry is empty and
-	 * the function number register is 0. If so, the platform
-	 * may have provided backup PDT entries in the device tree.
+	 * Some aftermarket touch ICs keep the PDT register base addresses
+	 * intact but do not program the function number / interrupt count
+	 * bytes of the PDT entries. Two variants have been observed:
+	 *   - the whole first entry is empty (function number 0x00)
+	 *   - the function number and interrupt count bytes are filled
+	 *     with 0xaa padding while the base addresses stay valid
+	 * In both cases the platform may have provided backup PDT entries
+	 * in the device tree. Bail out only when the first entry carries a
+	 * plausible function number, i.e. the PDT is intact.
 	 */
 
 	retval = rmi_read_block(rmi_dev, PDT_START_SCAN_LOCATION,
@@ -1071,7 +1077,7 @@ static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 		return retval;
 	}
 
-	if (!RMI4_END_OF_PDT(buf[5]))
+	if (buf[5] != 0x00 && buf[5] != 0xaa)
 		return 0;
 
 	pdata->pdt_fallback_size = of_property_count_u8_elems(dev->of_node,
@@ -1079,7 +1085,7 @@ static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 
 	/* The rmi4 driver would fail later anyway, so just error out now. */
 	if (pdata->pdt_fallback_size == -EINVAL) {
-		dev_err(dev, "First PDT entry is empty and no backup values provided\n");
+		dev_err(dev, "First PDT entry is unusable and no backup values provided\n");
 		return -EINVAL;
 	}
 
