@@ -802,7 +802,13 @@
 	clock-frequency = <400000>;
 
 	synaptics-rmi4-i2c@20 {
-		compatible = "syna,rmi4-i2c";
+		/*
+		 * Replacement panels for the OnePlus 6/6T carry third-party
+		 * touch ICs whose firmware does not program the PDT function
+		 * numbers; syna,rmi4-s3706b selects the fallback PDT table.
+		 * Stock panels are unaffected (their PDT is intact).
+		 */
+		compatible = "syna,rmi4-s3706b", "syna,rmi4-i2c";
 		reg = <0x20>;
 		#address-cells = <1>;
 		#size-cells = <0>;
@@ -828,6 +834,13 @@
 			touchscreen-y-mm = <144>;
 			syna,sensor-type = <1>;
 			syna,rezero-wait-ms = <200>;
+			/*
+			 * The quirk path in rmi_f12 sets max_x/max_y to 65535
+			 * expecting these clip values to overwrite them into
+			 * usable ranges for the absinfo coordinates.
+			 */
+			syna,clip-x-high = <1079>;
+			syna,clip-y-high = <2279>;
 		};
 	};
 };
