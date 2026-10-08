@@ -148,6 +148,38 @@
 #define TYPEC_PMI632_MICRO_USB_MODE_REG			0x73
 #define MICRO_USB_MODE_ONLY				BIT(0)
 
+/*
+ * PMI8998 (SMB2) Type-C block at 0x1300. The register layout differs
+ * from PM8150B: attach/mode/VBUS state lives in TYPE_C_STATUS_4 and the
+ * power-role command and VCONN control share TYPE_C_INTRPT_ENB_SW_CTRL.
+ * Only a single consolidated "type-c-change" interrupt is available.
+ */
+#define PMI8998_TYPEC_STATUS_1_REG			0x0B
+#define PMI8998_UFP_TYPEC_RDSTD				BIT(7)
+#define PMI8998_UFP_TYPEC_RD1P5				BIT(6)
+#define PMI8998_UFP_TYPEC_RD3P0				BIT(5)
+
+#define PMI8998_TYPEC_STATUS_2_REG			0x0C
+#define PMI8998_DFP_RD_OPEN				BIT(3)
+#define PMI8998_DFP_RD_RA_VCONN				BIT(2)
+#define PMI8998_DFP_RD_RD				BIT(1)
+#define PMI8998_DFP_RA_RA				BIT(0)
+
+#define PMI8998_TYPEC_STATUS_4_REG			0x0E
+#define PMI8998_UFP_DFP_MODE_STATUS			BIT(7)
+#define PMI8998_TYPEC_VBUS_STATUS			BIT(6)
+#define PMI8998_TYPEC_VBUS_ERROR_STATUS			BIT(5)
+#define PMI8998_TYPEC_DEBOUNCE_DONE_STATUS		BIT(4)
+/* CC_ORIENTATION and CC_ATTACHED are at the same bits as PM8150B */
+
+#define PMI8998_TYPE_C_INTRPT_ENB_SW_CTRL_REG		0x68
+#define PMI8998_VCONN_EN_SRC				BIT(4)
+#define PMI8998_VCONN_EN_VALUE				BIT(3)
+#define PMI8998_TYPEC_POWER_ROLE_CMD_MASK		GENMASK(2, 0)
+#define PMI8998_EN_SRC_ONLY				BIT(1)
+#define PMI8998_EN_SNK_ONLY				BIT(2)
+#define PMI8998_TYPEC_DISABLE_CMD			BIT(0)
+
 /* Interrupt numbers */
 #define PMIC_TYPEC_OR_RID_IRQ				0x0
 #define PMIC_TYPEC_VPD_IRQ				0x1
@@ -157,6 +189,8 @@
 #define PMIC_TYPEC_ATTACH_DETACH_IRQ			0x5
 #define PMIC_TYPEC_LEGACY_CABLE_IRQ			0x6
 #define PMIC_TYPEC_TRY_SNK_SRC_IRQ			0x7
+/* Single consolidated PMI8998 "type-c-change" event */
+#define PMIC_TYPEC_CHANGE_IRQ				0x8
 
 struct pmic_typec_port_irq_data {
 	int				virq;
@@ -169,6 +203,7 @@ struct pmic_typec_port {
 	struct tcpm_port		*tcpm_port;
 	struct regmap			*regmap;
 	u32				base;
+	bool				pmi8998;
 	unsigned int			nr_irqs;
 	struct pmic_typec_port_irq_data	*irq_data;
 
@@ -216,8 +251,8 @@ static const char *rp_sel_to_name(int rp_sel)
 	return rp_sel_name[rp_sel];
 }
 
-#define misc_to_cc(msic) !!(misc & CC_ORIENTATION) ? "cc1" : "cc2"
-#define misc_to_vconn(msic) !!(misc & CC_ORIENTATION) ? "cc2" : "cc1"
+#define misc_to_cc(misc)	((misc) & CC_ORIENTATION ? "cc2" : "cc1")
+#define misc_to_vconn(misc)	((misc) & CC_ORIENTATION ? "cc1" : "cc2")
 
 static void qcom_pmic_typec_port_cc_debounce(struct work_struct *work)
 {
@@ -259,6 +294,16 @@ static irqreturn_t pmic_typec_port_isr(int irq, void *dev_id)
 		if (!pmic_typec_port->debouncing_cc)
 			cc_change = true;
 		break;
+	case PMIC_TYPEC_CHANGE_IRQ:
+		/*
+		 * PMI8998 reports every Type-C event (attach/detach,
+		 * orientation, VBUS) through one consolidated interrupt.
+		 * Re-read both CC and VBUS state and let TCPM sort it out.
+		 */
+		vbus_change = true;
+		if (!pmic_typec_port->debouncing_cc)
+			cc_change = true;
+		break;
 	}
 
 done:
@@ -276,22 +321,27 @@ done:
 static int qcom_pmic_typec_port_vbus_detect(struct pmic_typec_port *pmic_typec_port)
 {
 	struct device *dev = pmic_typec_port->dev;
+	u32 status_reg = pmic_typec_port->pmi8998 ?
+		PMI8998_TYPEC_STATUS_4_REG : TYPEC_MISC_STATUS_REG;
+	u32 vbus_bit = pmic_typec_port->pmi8998 ?
+		PMI8998_TYPEC_VBUS_STATUS : TYPEC_VBUS_DETECT;
 	unsigned int misc;
 	int ret;
 
 	ret = regmap_read(pmic_typec_port->regmap,
-			  pmic_typec_port->base + TYPEC_MISC_STATUS_REG,
-			  &misc);
+			  pmic_typec_port->base + status_reg, &misc);
 	if (ret)
 		misc = 0;
 
-	dev_dbg(dev, "get_vbus: 0x%08x detect %d\n", misc, !!(misc & TYPEC_VBUS_DETECT));
+	dev_dbg(dev, "get_vbus: 0x%08x detect %d\n", misc, !!(misc & vbus_bit));
 
-	return !!(misc & TYPEC_VBUS_DETECT);
+	return !!(misc & vbus_bit);
 }
 
 static int qcom_pmic_typec_port_vbus_toggle(struct pmic_typec_port *pmic_typec_port, bool on)
 {
+	u32 status_reg = pmic_typec_port->pmi8998 ?
+		PMI8998_TYPEC_STATUS_4_REG : TYPEC_SM_STATUS_REG;
 	u32 sm_stat;
 	u32 val;
 	int ret;
@@ -301,20 +351,30 @@ static int qcom_pmic_typec_port_vbus_toggle(struct pmic_typec_port *pmic_typec_p
 		if (ret)
 			return ret;
 
-		val = TYPEC_SM_VBUS_VSAFE5V;
+		val = pmic_typec_port->pmi8998 ?
+			PMI8998_TYPEC_VBUS_STATUS : TYPEC_SM_VBUS_VSAFE5V;
 	} else {
 		ret = regulator_disable(pmic_typec_port->vdd_vbus);
 		if (ret)
 			return ret;
 
-		val = TYPEC_SM_VBUS_VSAFE0V;
+		val = pmic_typec_port->pmi8998 ?
+			PMI8998_TYPEC_VBUS_STATUS : TYPEC_SM_VBUS_VSAFE0V;
 	}
 
 	/* Poll waiting for transition to required vSafe5V or vSafe0V */
-	ret = regmap_read_poll_timeout(pmic_typec_port->regmap,
-				       pmic_typec_port->base + TYPEC_SM_STATUS_REG,
-				       sm_stat, sm_stat & val,
-				       100, 250000);
+	if (pmic_typec_port->pmi8998) {
+		ret = regmap_read_poll_timeout(pmic_typec_port->regmap,
+					       pmic_typec_port->base + status_reg,
+					       sm_stat,
+					       on ? (sm_stat & val) : !(sm_stat & val),
+					       100, 250000);
+	} else {
+		ret = regmap_read_poll_timeout(pmic_typec_port->regmap,
+					       pmic_typec_port->base + status_reg,
+					       sm_stat, sm_stat & val,
+					       100, 250000);
+	}
 	if (ret)
 		dev_warn(pmic_typec_port->dev, "vbus vsafe%dv fail\n", on ? 5 : 0);
 
@@ -365,12 +425,14 @@ static int qcom_pmic_typec_port_get_cc(struct tcpc_dev *tcpc,
 	struct pmic_typec *tcpm = tcpc_to_tcpm(tcpc);
 	struct pmic_typec_port *pmic_typec_port = tcpm->pmic_typec_port;
 	struct device *dev = pmic_typec_port->dev;
+	u32 misc_reg = pmic_typec_port->pmi8998 ?
+		PMI8998_TYPEC_STATUS_4_REG : TYPEC_MISC_STATUS_REG;
 	unsigned int misc, val;
 	bool attached;
 	int ret = 0;
 
 	ret = regmap_read(pmic_typec_port->regmap,
-			  pmic_typec_port->base + TYPEC_MISC_STATUS_REG, &misc);
+			  pmic_typec_port->base + misc_reg, &misc);
 	if (ret)
 		goto done;
 
@@ -381,11 +443,82 @@ static int qcom_pmic_typec_port_get_cc(struct tcpc_dev *tcpc,
 		goto done;
 	}
 
+	if (pmic_typec_port->pmi8998 && attached &&
+	    !(misc & PMI8998_TYPEC_DEBOUNCE_DONE_STATUS)) {
+		ret = -EBUSY;
+		goto done;
+	}
+
 	*cc1 = TYPEC_CC_OPEN;
 	*cc2 = TYPEC_CC_OPEN;
 
 	if (!attached)
 		goto done;
+
+	if (pmic_typec_port->pmi8998) {
+		enum typec_cc_status main_cc, other_cc;
+
+		if (misc & PMI8998_UFP_DFP_MODE_STATUS) {
+			ret = regmap_read(pmic_typec_port->regmap,
+					  pmic_typec_port->base + PMI8998_TYPEC_STATUS_2_REG,
+					  &val);
+			if (ret)
+				goto done;
+
+			switch (val & (PMI8998_DFP_RD_OPEN | PMI8998_DFP_RD_RA_VCONN |
+				       PMI8998_DFP_RD_RD | PMI8998_DFP_RA_RA)) {
+			case PMI8998_DFP_RD_OPEN:
+				main_cc = TYPEC_CC_RD;
+				other_cc = TYPEC_CC_OPEN;
+				break;
+			case PMI8998_DFP_RD_RA_VCONN:
+				main_cc = TYPEC_CC_RD;
+				other_cc = TYPEC_CC_RA;
+				break;
+			case PMI8998_DFP_RD_RD:
+				main_cc = TYPEC_CC_RD;
+				other_cc = TYPEC_CC_RD;
+				break;
+			case PMI8998_DFP_RA_RA:
+				main_cc = TYPEC_CC_RA;
+				other_cc = TYPEC_CC_RA;
+				break;
+			default:
+				dev_warn(dev, "unexpected dfp status %.2x\n", val);
+				main_cc = TYPEC_CC_RD;
+				other_cc = TYPEC_CC_OPEN;
+				break;
+			}
+		} else {
+			ret = regmap_read(pmic_typec_port->regmap,
+					  pmic_typec_port->base + PMI8998_TYPEC_STATUS_1_REG,
+					  &val);
+			if (ret)
+				goto done;
+
+			if (val & PMI8998_UFP_TYPEC_RD3P0)
+				main_cc = TYPEC_CC_RP_3_0;
+			else if (val & PMI8998_UFP_TYPEC_RD1P5)
+				main_cc = TYPEC_CC_RP_1_5;
+			else if (val & PMI8998_UFP_TYPEC_RDSTD)
+				main_cc = TYPEC_CC_RP_DEF;
+			else {
+				dev_warn(dev, "unexpected ufp status %.2x\n", val);
+				main_cc = TYPEC_CC_RP_DEF;
+			}
+			other_cc = TYPEC_CC_OPEN;
+		}
+
+		if (misc & CC_ORIENTATION) {
+			*cc1 = other_cc;
+			*cc2 = main_cc;
+		} else {
+			*cc1 = main_cc;
+			*cc2 = other_cc;
+		}
+
+		goto done;
+	}
 
 	if (misc & SNK_SRC_MODE) {
 		ret = regmap_read(pmic_typec_port->regmap,
@@ -461,7 +594,10 @@ static int qcom_pmic_typec_port_set_cc(struct tcpc_dev *tcpc,
 	struct pmic_typec *tcpm = tcpc_to_tcpm(tcpc);
 	struct pmic_typec_port *pmic_typec_port = tcpm->pmic_typec_port;
 	struct device *dev = pmic_typec_port->dev;
-	unsigned int mode, currsrc;
+	u32 misc_reg = pmic_typec_port->pmi8998 ?
+		PMI8998_TYPEC_STATUS_4_REG : TYPEC_MISC_STATUS_REG;
+	unsigned int mode = EN_SRC_ONLY;
+	unsigned int currsrc = 0;
 	unsigned int misc;
 	unsigned long flags;
 	int ret;
@@ -469,12 +605,43 @@ static int qcom_pmic_typec_port_set_cc(struct tcpc_dev *tcpc,
 	spin_lock_irqsave(&pmic_typec_port->lock, flags);
 
 	ret = regmap_read(pmic_typec_port->regmap,
-			  pmic_typec_port->base + TYPEC_MISC_STATUS_REG,
-			  &misc);
+			  pmic_typec_port->base + misc_reg, &misc);
 	if (ret)
 		goto done;
 
-	mode = EN_SRC_ONLY;
+	if (pmic_typec_port->pmi8998) {
+		unsigned int role;
+
+		switch (cc) {
+		case TYPEC_CC_OPEN:
+			/* Auto-DRP */
+			role = 0;
+			break;
+		case TYPEC_CC_RP_DEF:
+		case TYPEC_CC_RP_1_5:
+		case TYPEC_CC_RP_3_0:
+			role = PMI8998_EN_SRC_ONLY;
+			break;
+		case TYPEC_CC_RD:
+			role = PMI8998_EN_SNK_ONLY;
+			break;
+		default:
+			/* SINK_TX_OK / SINK_TX_NG have no PMI8998 equivalent */
+			ret = -EINVAL;
+			goto done;
+		}
+
+		ret = regmap_update_bits(pmic_typec_port->regmap,
+					 pmic_typec_port->base + PMI8998_TYPE_C_INTRPT_ENB_SW_CTRL_REG,
+					 PMI8998_TYPEC_POWER_ROLE_CMD_MASK, role);
+		if (ret)
+			goto done;
+
+		pmic_typec_port->cc = cc;
+		qcom_pmic_set_cc_debounce(pmic_typec_port);
+		ret = 0;
+		goto done;
+	}
 
 	switch (cc) {
 	case TYPEC_CC_OPEN:
@@ -535,6 +702,8 @@ static int qcom_pmic_typec_port_set_vconn(struct tcpc_dev *tcpc, bool on)
 	struct pmic_typec *tcpm = tcpc_to_tcpm(tcpc);
 	struct pmic_typec_port *pmic_typec_port = tcpm->pmic_typec_port;
 	struct device *dev = pmic_typec_port->dev;
+	u32 misc_reg = pmic_typec_port->pmi8998 ?
+		PMI8998_TYPEC_STATUS_4_REG : TYPEC_MISC_STATUS_REG;
 	unsigned int orientation, misc, mask, value;
 	unsigned long flags;
 	int ret;
@@ -542,9 +711,31 @@ static int qcom_pmic_typec_port_set_vconn(struct tcpc_dev *tcpc, bool on)
 	spin_lock_irqsave(&pmic_typec_port->lock, flags);
 
 	ret = regmap_read(pmic_typec_port->regmap,
-			  pmic_typec_port->base + TYPEC_MISC_STATUS_REG, &misc);
+			  pmic_typec_port->base + misc_reg, &misc);
 	if (ret)
 		goto done;
+
+	if (pmic_typec_port->pmi8998) {
+		/*
+		 * PMI8998 combines the power-role command, VCONN source
+		 * enable and VCONN value in one register. There is no
+		 * orientation bit; VCONN is left on the hardware default
+		 * CC channel.
+		 */
+		orientation = 0;
+		if (on) {
+			mask = PMI8998_VCONN_EN_VALUE | PMI8998_VCONN_EN_SRC;
+			value = mask;
+		} else {
+			mask = PMI8998_VCONN_EN_VALUE;
+			value = 0;
+		}
+
+		ret = regmap_update_bits(pmic_typec_port->regmap,
+					 pmic_typec_port->base + PMI8998_TYPE_C_INTRPT_ENB_SW_CTRL_REG,
+					 mask, value);
+		goto done;
+	}
 
 	/* Set VCONN on the inversion of the active CC channel */
 	orientation = (misc & CC_ORIENTATION) ? 0 : VCONN_EN_ORIENTATION;
@@ -576,27 +767,44 @@ static int qcom_pmic_typec_port_start_toggling(struct tcpc_dev *tcpc,
 	struct pmic_typec *tcpm = tcpc_to_tcpm(tcpc);
 	struct pmic_typec_port *pmic_typec_port = tcpm->pmic_typec_port;
 	struct device *dev = pmic_typec_port->dev;
+	u32 misc_reg = pmic_typec_port->pmi8998 ?
+		PMI8998_TYPEC_STATUS_4_REG : TYPEC_MISC_STATUS_REG;
 	unsigned int misc;
 	u8 mode = 0;
 	unsigned long flags;
 	int ret;
 
-	switch (port_type) {
-	case TYPEC_PORT_SRC:
-		mode = EN_SRC_ONLY;
-		break;
-	case TYPEC_PORT_SNK:
-		mode = EN_SNK_ONLY;
-		break;
-	case TYPEC_PORT_DRP:
-		mode = EN_TRY_SNK;
-		break;
+	if (pmic_typec_port->pmi8998) {
+		switch (port_type) {
+		case TYPEC_PORT_SRC:
+			mode = PMI8998_EN_SRC_ONLY;
+			break;
+		case TYPEC_PORT_SNK:
+			mode = PMI8998_EN_SNK_ONLY;
+			break;
+		case TYPEC_PORT_DRP:
+			/* Auto-DRP */
+			mode = 0;
+			break;
+		}
+	} else {
+		switch (port_type) {
+		case TYPEC_PORT_SRC:
+			mode = EN_SRC_ONLY;
+			break;
+		case TYPEC_PORT_SNK:
+			mode = EN_SNK_ONLY;
+			break;
+		case TYPEC_PORT_DRP:
+			mode = EN_TRY_SNK;
+			break;
+		}
 	}
 
 	spin_lock_irqsave(&pmic_typec_port->lock, flags);
 
 	ret = regmap_read(pmic_typec_port->regmap,
-			  pmic_typec_port->base + TYPEC_MISC_STATUS_REG, &misc);
+			  pmic_typec_port->base + misc_reg, &misc);
 	if (ret)
 		goto done;
 
@@ -606,15 +814,29 @@ static int qcom_pmic_typec_port_start_toggling(struct tcpc_dev *tcpc,
 	qcom_pmic_set_cc_debounce(pmic_typec_port);
 
 	/* force it to toggle at least once */
+	if (pmic_typec_port->pmi8998) {
+		ret = regmap_update_bits(pmic_typec_port->regmap,
+					 pmic_typec_port->base + PMI8998_TYPE_C_INTRPT_ENB_SW_CTRL_REG,
+					 PMI8998_TYPEC_POWER_ROLE_CMD_MASK,
+					 PMI8998_TYPEC_DISABLE_CMD);
+		if (ret)
+			goto done;
+
+		ret = regmap_update_bits(pmic_typec_port->regmap,
+					 pmic_typec_port->base + PMI8998_TYPE_C_INTRPT_ENB_SW_CTRL_REG,
+					 PMI8998_TYPEC_POWER_ROLE_CMD_MASK, mode);
+		goto done;
+	}
+
 	ret = regmap_write(pmic_typec_port->regmap,
 			   pmic_typec_port->base + TYPEC_MODE_CFG_REG,
 			   TYPEC_DISABLE_CMD);
 	if (ret)
 		goto done;
 
-	ret = regmap_write(pmic_typec_port->regmap,
-			   pmic_typec_port->base + TYPEC_MODE_CFG_REG,
-			   mode);
+		ret = regmap_write(pmic_typec_port->regmap,
+				   pmic_typec_port->base + TYPEC_MODE_CFG_REG,
+				   mode);
 done:
 	spin_unlock_irqrestore(&pmic_typec_port->lock, flags);
 
@@ -642,6 +864,22 @@ static int qcom_pmic_typec_port_start(struct pmic_typec *tcpm,
 	int i;
 	int mask;
 	int ret;
+
+	if (pmic_typec_port->pmi8998) {
+		/*
+		 * Start in auto-DRP mode. The consolidated type-c-change
+		 * interrupt is enabled by default in hardware, and the
+		 * SMB2 charger driver has already cleared factory-mode
+		 * detection and configured VCONN for software control.
+		 */
+		ret = regmap_update_bits(pmic_typec_port->regmap,
+					 pmic_typec_port->base + PMI8998_TYPE_C_INTRPT_ENB_SW_CTRL_REG,
+					 PMI8998_TYPEC_POWER_ROLE_CMD_MASK, 0);
+		if (ret)
+			goto done;
+
+		goto enable_irqs;
+	}
 
 	/* Configure interrupt sources */
 	ret = regmap_write(pmic_typec_port->regmap,
@@ -677,6 +915,7 @@ static int qcom_pmic_typec_port_start(struct pmic_typec *tcpm,
 	if (ret)
 		goto done;
 
+enable_irqs:
 	pmic_typec_port->tcpm_port = tcpm_port;
 
 	for (i = 0; i < pmic_typec_port->nr_irqs; i++)
@@ -727,6 +966,7 @@ int qcom_pmic_typec_port_probe(struct platform_device *pdev,
 	pmic_typec_port->dev = dev;
 	pmic_typec_port->base = base;
 	pmic_typec_port->regmap = regmap;
+	pmic_typec_port->pmi8998 = res->pmi8998;
 	pmic_typec_port->nr_irqs = res->nr_irqs;
 	pmic_typec_port->irq_data = irq_data;
 	spin_lock_init(&pmic_typec_port->lock);
@@ -806,4 +1046,15 @@ const struct pmic_typec_port_resources pm8150b_port_res = {
 		},
 	},
 	.nr_irqs = 7,
+};
+
+const struct pmic_typec_port_resources pmi8998_port_res = {
+	.pmi8998 = true,
+	.irq_params = {
+		{
+			.irq_name = "type-c-change",
+			.virq = PMIC_TYPEC_CHANGE_IRQ,
+		},
+	},
+	.nr_irqs = 1,
 };

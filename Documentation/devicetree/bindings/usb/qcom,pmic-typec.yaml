@@ -17,6 +17,7 @@ properties:
     oneOf:
       - enum:
           - qcom,pmi632-typec
+          - qcom,pmi8998-typec
           - qcom,pm8150b-typec
       - items:
           - enum:
@@ -60,23 +61,26 @@ properties:
 
   interrupt-names:
     minItems: 8
+    maxItems: 16
     items:
-      - const: or-rid-detect-change
-      - const: vpd-detect
-      - const: cc-state-change
-      - const: vconn-oc
-      - const: vbus-change
-      - const: attach-detach
-      - const: legacy-cable-detect
-      - const: try-snk-src-detect
-      - const: sig-tx
-      - const: sig-rx
-      - const: msg-tx
-      - const: msg-rx
-      - const: msg-tx-failed
-      - const: msg-tx-discarded
-      - const: msg-rx-discarded
-      - const: fr-swap
+      enum:
+        - type-c-change
+        - or-rid-detect-change
+        - vpd-detect
+        - cc-state-change
+        - vconn-oc
+        - vbus-change
+        - attach-detach
+        - legacy-cable-detect
+        - try-snk-src-detect
+        - sig-tx
+        - sig-rx
+        - msg-tx
+        - msg-rx
+        - msg-tx-failed
+        - msg-tx-discarded
+        - msg-rx-discarded
+        - fr-swap
 
   vdd-vbus-supply:
     description: VBUS power supply.
@@ -112,6 +116,38 @@ allOf:
         interrupt-names:
           maxItems: 8
         vdd-pdphy-supply: false
+  - if:
+      properties:
+        compatible:
+          contains:
+            enum:
+              - qcom,pmi8998-typec
+    then:
+      properties:
+        reg:
+          maxItems: 2
+        interrupts:
+          maxItems: 8
+        interrupt-names:
+          items:
+            - const: type-c-change
+            - const: sig-tx
+            - const: sig-rx
+            - const: msg-tx
+            - const: msg-rx
+            - const: msg-tx-failed
+            - const: msg-tx-discarded
+            - const: msg-rx-discarded
+      required:
+        - vdd-pdphy-supply
+  - if:
+      properties:
+        compatible:
+          contains:
+            enum:
+              - qcom,pmi632-typec
+              - qcom,pmi8998-typec
+    then: {}
     else:
       properties:
         reg:
@@ -241,6 +277,54 @@ examples:
         port {
             usb_mux_sbu: endpoint {
                 remote-endpoint = <&pmic_typec_sbu>;
+            };
+        };
+    };
+
+  - |
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+    #include <dt-bindings/usb/pd.h>
+
+    pmic {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        pmi8998_typec: typec@1300 {
+            compatible = "qcom,pmi8998-typec";
+            reg = <0x1300>,
+                  <0x1700>;
+
+            interrupts = <0x2 0x13 0x07 IRQ_TYPE_EDGE_BOTH>,
+                         <0x2 0x17 0x00 IRQ_TYPE_EDGE_RISING>,
+                         <0x2 0x17 0x01 IRQ_TYPE_EDGE_RISING>,
+                         <0x2 0x17 0x02 IRQ_TYPE_EDGE_RISING>,
+                         <0x2 0x17 0x03 IRQ_TYPE_EDGE_RISING>,
+                         <0x2 0x17 0x04 IRQ_TYPE_EDGE_RISING>,
+                         <0x2 0x17 0x05 IRQ_TYPE_EDGE_RISING>,
+                         <0x2 0x17 0x06 IRQ_TYPE_EDGE_RISING>;
+
+            interrupt-names = "type-c-change",
+                              "sig-tx",
+                              "sig-rx",
+                              "msg-tx",
+                              "msg-rx",
+                              "msg-tx-failed",
+                              "msg-tx-discarded",
+                              "msg-rx-discarded";
+
+            vdd-vbus-supply = <&pmi8998_vbus>;
+            vdd-pdphy-supply = <&vreg_l24a_3p075>;
+
+            connector {
+                compatible = "usb-c-connector";
+                power-role = "dual";
+                data-role = "dual";
+                try-power-role = "sink";
+
+                source-pdos = <PDO_FIXED(5000, 3000, PDO_FIXED_DUAL_ROLE |
+                               PDO_FIXED_USB_COMM | PDO_FIXED_DATA_SWAP)>;
+                sink-pdos = <PDO_FIXED(5000, 3000, 0)>;
+                op-sink-microwatt = <7500000>;
             };
         };
     };
