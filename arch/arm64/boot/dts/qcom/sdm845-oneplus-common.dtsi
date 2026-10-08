@@ -16,7 +16,7 @@
 #include <dt-bindings/sound/qcom,q6afe.h>
 #include <dt-bindings/sound/qcom,q6asm.h>
 #include <dt-bindings/sound/qcom,q6voice.h>
-
+#include <dt-bindings/usb/pd.h>
 #include "sdm845.dtsi"
 #include "sdm845-wcd9340.dtsi"
 #include "pm8998.dtsi"
@@ -935,6 +935,7 @@
 };
 
 &pmi8998_typec {
+	vdd-pdphy-supply = <&vreg_l24a_3p075>;
 	status = "okay";
 
 	connector {
@@ -943,6 +944,11 @@
 		power-role = "dual";
 		data-role = "dual";
 		try-power-role = "sink";
+
+		source-pdos = <PDO_FIXED(5000, 3000, PDO_FIXED_DUAL_ROLE |
+			       PDO_FIXED_USB_COMM | PDO_FIXED_DATA_SWAP)>;
+		sink-pdos = <PDO_FIXED(5000, 3000, 0)>;
+		op-sink-microwatt = <7500000>;
 
 		ports {
 			#address-cells = <1>;
