@@ -376,11 +376,15 @@ static irqreturn_t qcom_pmic_typec_pdphy_isr(int irq, void *dev_id)
 {
 	struct pmic_typec_pdphy_irq_data *irq_data = dev_id;
 	struct pmic_typec_pdphy *pmic_typec_pdphy = irq_data->pmic_typec_pdphy;
-	struct device *dev = pmic_typec_pdphy->dev;
+	unsigned long flags;
 
 	switch (irq_data->virq) {
 	case PMIC_PDPHY_SIG_TX_IRQ:
-		dev_err(dev, "isr: tx_sig\n");
+		spin_lock_irqsave(&pmic_typec_pdphy->lock, flags);
+		qcom_pmic_typec_pdphy_clear_tx_control_reg(pmic_typec_pdphy);
+		spin_unlock_irqrestore(&pmic_typec_pdphy->lock, flags);
+		tcpm_pd_transmit_complete(pmic_typec_pdphy->tcpm_port,
+					  TCPC_TX_SUCCESS);
 		break;
 	case PMIC_PDPHY_SIG_RX_IRQ:
 		schedule_work(&pmic_typec_pdphy->reset_work);
