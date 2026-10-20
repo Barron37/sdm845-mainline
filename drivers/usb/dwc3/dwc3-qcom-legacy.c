@@ -155,6 +155,37 @@ static int dwc3_qcom_host_notifier(struct notifier_block *nb,
 	return NOTIFY_DONE;
 }
 
+static void dwc3_qcom_set_role_notifier(struct dwc3 *dwc, enum usb_role next_role)
+{
+	struct dwc3_qcom *qcom = dev_get_drvdata(dwc->dev->parent);
+
+	if (!qcom)
+		return;
+
+	if (next_role == USB_ROLE_HOST) {
+		dwc3_qcom_vbus_override_enable(qcom, false);
+		qcom->mode = USB_DR_MODE_HOST;
+	} else {
+		dwc3_qcom_vbus_override_enable(qcom, true);
+		qcom->mode = USB_DR_MODE_PERIPHERAL;
+	}
+}
+
+static void dwc3_qcom_run_stop_notifier(struct dwc3 *dwc, bool is_on)
+{
+	struct dwc3_qcom *qcom = dev_get_drvdata(dwc->dev->parent);
+
+	if (!qcom || !is_on)
+		return;
+
+	dwc3_qcom_vbus_override_enable(qcom, true);
+}
+
+static const struct dwc3_glue_ops dwc3_qcom_legacy_glue_ops = {
+	.pre_set_role	= dwc3_qcom_set_role_notifier,
+	.pre_run_stop	= dwc3_qcom_run_stop_notifier,
+};
+
 static int dwc3_qcom_register_extcon(struct dwc3_qcom *qcom)
 {
 	struct device		*dev = qcom->dev;
@@ -705,6 +736,7 @@ static int dwc3_qcom_of_register_core(struct platform_device *pdev)
 	struct dwc3_qcom	*qcom = platform_get_drvdata(pdev);
 	struct device_node	*np = pdev->dev.of_node;
 	struct device		*dev = &pdev->dev;
+	struct dwc3		*dwc;
 	int			ret;
 
 	struct device_node *dwc3_np __free(device_node) = of_get_compatible_child(np,
@@ -725,9 +757,27 @@ static int dwc3_qcom_of_register_core(struct platform_device *pdev)
 		ret = -ENODEV;
 		dev_err(dev, "failed to get dwc3 platform device\n");
 		of_platform_depopulate(dev);
+		return ret;
 	}
 
-	return ret;
+	dwc = platform_get_drvdata(qcom->dwc3);
+	if (!dwc) {
+		platform_device_put(qcom->dwc3);
+		of_platform_depopulate(dev);
+		return dev_err_probe(dev, -EPROBE_DEFER,
+				     "failed to get dwc3 platform data\n");
+	}
+
+	qcom->mode = usb_get_dr_mode(&qcom->dwc3->dev);
+	if (dwc->desired_dr_role == DWC3_GCTL_PRTCAP_HOST ||
+	    qcom->mode == USB_DR_MODE_HOST)
+		dwc3_qcom_set_role_notifier(dwc, USB_ROLE_HOST);
+	else
+		dwc3_qcom_vbus_override_enable(qcom, true);
+
+	dwc->glue_ops = &dwc3_qcom_legacy_glue_ops;
+
+	return 0;
 }
 
 static int dwc3_qcom_probe(struct platform_device *pdev)
@@ -802,12 +852,6 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
 	ret = dwc3_qcom_interconnect_init(qcom);
 	if (ret)
 		goto depopulate;
-
-	qcom->mode = usb_get_dr_mode(&qcom->dwc3->dev);
-
-	/* enable vbus override for device mode */
-	if (qcom->mode != USB_DR_MODE_HOST)
-		dwc3_qcom_vbus_override_enable(qcom, true);
 
 	/* register extcon to override sw_vbus on Vbus change later */
 	ret = dwc3_qcom_register_extcon(qcom);
