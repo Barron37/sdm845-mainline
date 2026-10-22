@@ -369,6 +369,33 @@ static void rmi_driver_set_input_name(struct rmi_device *rmi_dev,
 	input->name = name;
 }
 
+static int rmi_driver_rearm_attention(struct rmi_device *rmi_dev)
+{
+	const struct rmi_device_platform_data *pdata = rmi_get_platform_data(rmi_dev);
+	struct rmi_driver_data *data = dev_get_drvdata(&rmi_dev->dev);
+	u8 f01_ctrl0;
+
+	if (!pdata->pdt_fallback_size)
+		return 0;
+
+	return rmi_read(rmi_dev, data->f01_container->fd.control_base_addr,
+			&f01_ctrl0);
+}
+
+static int rmi_driver_write_irq_mask(struct rmi_device *rmi_dev)
+{
+	struct rmi_driver_data *data = dev_get_drvdata(&rmi_dev->dev);
+	int error;
+
+	error = rmi_write_block(rmi_dev,
+				data->f01_container->fd.control_base_addr + 1,
+				data->new_irq_mask, data->num_of_irq_regs);
+	if (error < 0)
+		return error;
+
+	return rmi_driver_rearm_attention(rmi_dev);
+}
+
 static int rmi_driver_set_irq_bits(struct rmi_device *rmi_dev,
 				   unsigned long *mask)
 {
@@ -380,9 +407,7 @@ static int rmi_driver_set_irq_bits(struct rmi_device *rmi_dev,
 	bitmap_or(data->new_irq_mask,
 		  data->current_irq_mask, mask, data->irq_count);
 
-	error = rmi_write_block(rmi_dev,
-			data->f01_container->fd.control_base_addr + 1,
-			data->new_irq_mask, data->num_of_irq_regs);
+	error = rmi_driver_write_irq_mask(rmi_dev);
 	if (error < 0) {
 		dev_err(dev, "%s: Failed to change enabled interrupts!",
 							__func__);
@@ -411,9 +436,7 @@ static int rmi_driver_clear_irq_bits(struct rmi_device *rmi_dev,
 	bitmap_andnot(data->new_irq_mask,
 		  data->current_irq_mask, mask, data->irq_count);
 
-	error = rmi_write_block(rmi_dev,
-			data->f01_container->fd.control_base_addr + 1,
-			data->new_irq_mask, data->num_of_irq_regs);
+	error = rmi_driver_write_irq_mask(rmi_dev);
 	if (error < 0) {
 		dev_err(dev, "%s: Failed to change enabled interrupts!",
 							__func__);
@@ -515,8 +538,7 @@ static void rmi_driver_copy_pdt_to_fd(const struct pdt_entry *pdt,
 	fd->function_version = pdt->function_version;
 }
 
-static bool rmi_pdt_entry_is_valid(struct rmi_device *rmi_dev,
-				   struct pdt_scan_state *state, u8 fn)
+static bool rmi_pdt_function_is_known(u8 fn)
 {
 	switch (fn) {
 	case 0x01:
@@ -528,14 +550,23 @@ static bool rmi_pdt_entry_is_valid(struct rmi_device *rmi_dev,
 	case 0x3a:
 	case 0x54:
 	case 0x55:
-		if (state->pdts[fn] == true)
-			return false;
-		break;
+		return true;
 	default:
+		return false;
+	}
+}
+
+static bool rmi_pdt_entry_is_valid(struct rmi_device *rmi_dev,
+				   struct pdt_scan_state *state, u8 fn)
+{
+	if (!rmi_pdt_function_is_known(fn)) {
 		rmi_dbg(RMI_DEBUG_CORE, &rmi_dev->dev,
 			"PDT has unknown function number %#02x\n", fn);
 		return false;
 	}
+
+	if (state->pdts[fn])
+		return false;
 
 	state->pdts[fn] = true;
 	state->pdt_count++;
@@ -1040,7 +1071,7 @@ static int rmi_driver_remove(struct device *dev)
 }
 
 #ifdef CONFIG_OF
-static const u8 rmi_s3706_fallback_pdt[] = {34, 41, 01, 01, 12, 01};
+static const u8 rmi_s3706_fallback_pdt[] = {0x34, 0x41, 0x01, 0x01, 0x12, 0x01};
 
 static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 			       struct rmi_device_platform_data *pdata)
@@ -1055,9 +1086,11 @@ static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 		return retval;
 
 	/*
-	 * In some aftermerket touch ICs, the first PDT entry is empty and
-	 * the function number register is 0. If so, the driver
-	 * may have provide backup PDT entries.
+	 * In some aftermarket touch ICs the function number byte of the
+	 * PDT entries is unusable: either the first entry reads as empty
+	 * (function number 0), or the interrupt/version byte is repeated
+	 * in place of the function number. If so, the driver may provide
+	 * backup PDT entries.
 	 */
 
 	retval = rmi_read_block(rmi_dev, PDT_START_SCAN_LOCATION,
@@ -1068,14 +1101,19 @@ static int rmi_driver_of_probe(struct rmi_device *rmi_dev,
 		return retval;
 	}
 
-	if (!RMI4_END_OF_PDT(buf[5]))
+	if (rmi_pdt_function_is_known(buf[5]))
 		return 0;
 
 	/* List of known PDT entries per compatible. */
 	if (of_device_is_compatible(dev->of_node, "syna,rmi4-s3706b")) {
 		pdata->pdt_fallback_desc = rmi_s3706_fallback_pdt;
 		pdata->pdt_fallback_size = ARRAY_SIZE(rmi_s3706_fallback_pdt);
-	} else {
+		dev_info(dev, "First PDT entry has function number %#02x, using fallback PDT descriptors\n",
+			 buf[5]);
+		return 0;
+	}
+
+	if (RMI4_END_OF_PDT(buf[5])) {
 		dev_err(dev, "First PDT entry is empty and no backup values provided.\n");
 		return -EINVAL;
 	}
