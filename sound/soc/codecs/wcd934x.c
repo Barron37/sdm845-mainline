@@ -5730,6 +5730,23 @@ static const struct snd_soc_dapm_route wcd934x_audio_map[] = {
 	WCD934X_ADC_MUX(7),
 	WCD934X_ADC_MUX(8),
 
+	/*
+	 * The ADC/DMIC blocks need the codec MCLK (and the analog bias that
+	 * is enabled together with it) to run.  The playback path gets this
+	 * through the INTn_CLK supplies, but without an explicit dependency
+	 * the capture path leaves MCLK off and captures nothing but zeros.
+	 */
+	{"ADC1", NULL, "MCLK"},
+	{"ADC2", NULL, "MCLK"},
+	{"ADC3", NULL, "MCLK"},
+	{"ADC4", NULL, "MCLK"},
+	{"DMIC0", NULL, "MCLK"},
+	{"DMIC1", NULL, "MCLK"},
+	{"DMIC2", NULL, "MCLK"},
+	{"DMIC3", NULL, "MCLK"},
+	{"DMIC4", NULL, "MCLK"},
+	{"DMIC5", NULL, "MCLK"},
+
 	{"CDC_IF TX0 MUX", "DEC0", "ADC MUX0"},
 	{"CDC_IF TX1 MUX", "DEC1", "ADC MUX1"},
 	{"CDC_IF TX2 MUX", "DEC2", "ADC MUX2"},
