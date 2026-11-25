@@ -13,6 +13,8 @@
 	charge-full-design-microamp-hours = <2970000>;
 	voltage-min-design-microvolt = <3600000>;
 	voltage-max-design-microvolt = <4400000>;
+
+	/* intentionally no supplies here, see the LG SW43408 driver */
 };
 
 &framebuffer0 {
