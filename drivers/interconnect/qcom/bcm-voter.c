@@ -75,6 +75,11 @@ static void bcm_aggregate_mask(struct qcom_icc_bcm *bcm)
 		bcm->vote_y[QCOM_ICC_BUCKET_AMC] = bcm->enable_mask;
 		bcm->vote_y[QCOM_ICC_BUCKET_WAKE] = bcm->enable_mask;
 	}
+
+	if (bcm->keepalive_sleep) {
+		bcm->vote_x[QCOM_ICC_BUCKET_SLEEP] = bcm->enable_mask;
+		bcm->vote_y[QCOM_ICC_BUCKET_SLEEP] = bcm->enable_mask;
+	}
 }
 
 static void bcm_aggregate(struct qcom_icc_bcm *bcm)
@@ -110,6 +115,12 @@ static void bcm_aggregate(struct qcom_icc_bcm *bcm)
 		bcm->vote_x[QCOM_ICC_BUCKET_WAKE] = 1;
 		bcm->vote_y[QCOM_ICC_BUCKET_AMC] = 1;
 		bcm->vote_y[QCOM_ICC_BUCKET_WAKE] = 1;
+	}
+
+	if (bcm->keepalive_sleep && bcm->vote_x[QCOM_ICC_BUCKET_SLEEP] == 0 &&
+	    bcm->vote_y[QCOM_ICC_BUCKET_SLEEP] == 0) {
+		bcm->vote_x[QCOM_ICC_BUCKET_SLEEP] = 1;
+		bcm->vote_y[QCOM_ICC_BUCKET_SLEEP] = 1;
 	}
 }
 
