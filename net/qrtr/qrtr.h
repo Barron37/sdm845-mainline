@@ -19,6 +19,8 @@ struct sk_buff;
  */
 struct qrtr_endpoint {
 	int (*xmit)(struct qrtr_endpoint *ep, struct sk_buff *skb);
+	/* optional: called for each data packet delivered to a socket */
+	void (*wakeup)(struct qrtr_endpoint *ep);
 	/* private: not for endpoint use */
 	struct qrtr_node *node;
 };

@@ -998,7 +998,8 @@ static int qcom_glink_rx_data(struct qcom_glink *glink, size_t avail)
 					intent->offset,
 					channel->ept.priv,
 					RPMSG_ADDR_ANY);
-			pm_wakeup_hard_event(&channel->ept.rpdev->dev);
+			if (!channel->ept.rx_wakeup_by_client)
+				pm_wakeup_hard_event(&channel->ept.rpdev->dev);
 		}
 		spin_unlock(&channel->recv_lock);
 

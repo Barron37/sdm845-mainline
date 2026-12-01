@@ -56,6 +56,13 @@ out:
 	return rc;
 }
 
+static void qcom_smd_qrtr_wakeup(struct qrtr_endpoint *ep)
+{
+	struct qrtr_smd_dev *qdev = container_of(ep, struct qrtr_smd_dev, ep);
+
+	pm_wakeup_hard_event(qdev->dev);
+}
+
 static int qcom_smd_qrtr_probe(struct rpmsg_device *rpdev)
 {
 	struct qrtr_smd_dev *qdev;
@@ -68,6 +75,8 @@ static int qcom_smd_qrtr_probe(struct rpmsg_device *rpdev)
 	qdev->channel = rpdev->ept;
 	qdev->dev = &rpdev->dev;
 	qdev->ep.xmit = qcom_smd_qrtr_send;
+	qdev->ep.wakeup = qcom_smd_qrtr_wakeup;
+	rpdev->ept->rx_wakeup_by_client = true;
 
 	rc = qrtr_endpoint_register(&qdev->ep, QRTR_EP_NID_AUTO);
 	if (rc)

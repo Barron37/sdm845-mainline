@@ -71,6 +71,8 @@ typedef int (*rpmsg_flowcontrol_cb_t)(struct rpmsg_device *, void *, bool);
  * @cb_lock: must be taken before accessing/changing @cb
  * @addr: local rpmsg address
  * @priv: private data for the driver's use
+ * @rx_wakeup_by_client: the client reports wakeup events for received
+ *			messages itself, instead of every message counting as one
  *
  * In essence, an rpmsg endpoint represents a listener on the rpmsg bus, as
  * it binds an rpmsg address with an rx callback handler.
@@ -94,6 +96,7 @@ struct rpmsg_endpoint {
 	struct mutex cb_lock;
 	u32 addr;
 	void *priv;
+	bool rx_wakeup_by_client;
 
 	const struct rpmsg_endpoint_ops *ops;
 };

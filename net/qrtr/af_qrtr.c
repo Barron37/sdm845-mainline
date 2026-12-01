@@ -551,14 +551,24 @@ int qrtr_endpoint_post(struct qrtr_endpoint *ep, const void *data, size_t len)
 	if (cb->type == QRTR_TYPE_RESUME_TX) {
 		qrtr_tx_resume(node, skb);
 	} else {
+		bool wakeup;
+
 		ipc = qrtr_port_lookup(cb->dst_port);
 		if (!ipc)
 			goto err;
+
+		/* Only wake for data to userspace, not for control traffic or
+		 * replies to in-kernel clients, which are awake already
+		 */
+		wakeup = cb->type == QRTR_TYPE_DATA && !ipc->sk.sk_kern_sock;
 
 		if (sock_queue_rcv_skb(&ipc->sk, skb)) {
 			qrtr_port_put(ipc);
 			goto err;
 		}
+
+		if (wakeup && ep->wakeup)
+			ep->wakeup(ep);
 
 		qrtr_port_put(ipc);
 	}
