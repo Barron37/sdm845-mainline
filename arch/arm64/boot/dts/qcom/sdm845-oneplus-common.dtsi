@@ -239,9 +239,6 @@
 	wcn3990-pmu {
 		compatible = "qcom,wcn3990-pmu";
 
-		pinctrl-0 = <&sw_ctrl_default>;
-		pinctrl-names = "default";
-
 		vddio-supply = <&vreg_s4a_1p8>;
 		vddxo-supply = <&vreg_l7a_1p8>;
 		vddrf-supply = <&vreg_l17a_1p3>;
@@ -881,14 +878,6 @@
 };
 
 &pm8998_gpios {
-	sw_ctrl_default: sw-ctrl-default-state {
-		pins = "gpio3";
-		function = "normal";
-
-		input-enable;
-		bias-pull-down;
-	};
-
 	volume_down_gpio: pm8998-gpio5-state {
 		pinconf {
 			pins = "gpio5";
