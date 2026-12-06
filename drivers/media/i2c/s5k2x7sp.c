@@ -354,7 +354,6 @@ static void s5k2x7sp_update_pad_format(struct s5k2x7sp *s5k2x7sp,
 }
 
 static int s5k2x7sp_set_pad_format(struct v4l2_subdev *sd,
-				   const struct v4l2_subdev_client_info *ci,
 				   struct v4l2_subdev_state *state,
 				   struct v4l2_subdev_format *fmt)
 {
@@ -435,7 +434,6 @@ static int s5k2x7sp_enum_frame_size(struct v4l2_subdev *sd,
 }
 
 static int s5k2x7sp_get_selection(struct v4l2_subdev *sd,
-				  const struct v4l2_subdev_client_info *ci,
 				  struct v4l2_subdev_state *sd_state,
 				  struct v4l2_subdev_selection *sel)
 {
@@ -470,7 +468,7 @@ static int s5k2x7sp_init_state(struct v4l2_subdev *sd,
 		},
 	};
 
-	s5k2x7sp_set_pad_format(sd, NULL, state, &fmt);
+	s5k2x7sp_set_pad_format(sd, state, &fmt);
 
 	return 0;
 }
