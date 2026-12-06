@@ -465,7 +465,7 @@
 		pinctrl-names = "default";
 
 		rotation = <270>;
-		orientation = <MEDIA_ORIENTATION_FRONT>;
+		orientation = <0>;
 
 		port {
 			cam_front_endpoint: endpoint {
@@ -494,7 +494,7 @@
 		pinctrl-names = "default";
 
 		rotation = <270>;
-		orientation = <MEDIA?ORIENTATION_FRONT>;
+		orientation = <0>;
 
 		port {
 			cam_aux_front_endpoint: endpoint {
