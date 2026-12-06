@@ -674,7 +674,7 @@
 
 		vcc-supply = <&cam_main_af_2p8>;
 	};
-};};
+};
 
 &cci_i2c1 {
 	rear_camera_aux: camera@10 {
