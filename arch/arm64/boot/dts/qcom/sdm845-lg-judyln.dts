@@ -65,6 +65,22 @@
 	firmware-name = "qcom/sdm845/LG/judyln/a630_zap.mbn";
 };
 
+&i2c12 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	/*
+	 * The vibration motor is driven by a Dongwoon DW7800 haptics
+	 * controller on this bus, not by the PMI8998 haptics block.
+	 */
+	haptics@59 {
+		compatible = "dongwoon,dw7800";
+		reg = <0x59>;
+		dongwoon,frequency-hz = <170>;
+		dongwoon,ldo-level = <8>;
+	};
+};
+
 &ipa {
 	firmware-name = "qcom/sdm845/LG/judyln/ipa_fws.mbn";
 };
@@ -145,6 +161,11 @@
 	status = "okay";
 	monitored-battery = <&battery>;
 	power-supplies = <&pmi8998_charger>;
+};
+
+&pmi8998_haptics {
+	/* The G7 drives its motor through the DW7800 on i2c12 instead. */
+	status = "disabled";
 };
 
 &qup_spi5_default {
