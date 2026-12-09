@@ -168,6 +168,18 @@ config INPUT_CS40L50_VIBRA
 	  To compile this driver as a module, choose M here: the
 	  module will be called cs40l50-vibra.
 
+config INPUT_DW7800_HAPTICS
+	tristate "Dongwoon DW7800 haptics support"
+	depends on INPUT && I2C
+	help
+	  Say Y to enable support for the Dongwoon DW7800 I2C haptics
+	  controller.  The chip has no waveform engine of its own: the host
+	  streams signed 8-bit samples at 8 kHz into its FIFO, and the IC
+	  drives the actuator from them.  Found in the LG G7 ThinQ.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called dw7800-haptics.
+
 config INPUT_E3X0_BUTTON
 	tristate "NI Ettus Research USRP E3xx Button support."
 	default n
