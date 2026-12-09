@@ -2267,6 +2267,14 @@ config SND_SOC_TFA9879
 	tristate "NXP Semiconductors TFA9879 amplifier"
 	depends on I2C
 
+config SND_SOC_ES9218P
+	tristate "ESS ES9218P headphone DAC"
+	depends on I2C
+	help
+	  Say Y or M to add support for the ESS ES9218P SABRE HiFi DAC.
+	  LG wires it to the 3.5 mm jack of the G7 ThinQ (judyln) and
+	  streams to it over MI2S.
+
 config SND_SOC_TFA989X
 	tristate "NXP/Goodix TFA989X (TFA1) amplifiers"
 	depends on I2C
