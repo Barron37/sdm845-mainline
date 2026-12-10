@@ -1157,7 +1157,17 @@ static int routing_hw_params(struct snd_soc_component *component,
 			session->bits_per_sample = 16;
 		break;
 	case SNDRV_PCM_FORMAT_S24_LE:
-			session->bits_per_sample = 24;
+		session->bits_per_sample = 24;
+		break;
+	case SNDRV_PCM_FORMAT_S32_LE:
+		/*
+		 * 24-bit samples carried in 32-bit MI2S slots, and any other
+		 * backend that negotiates S32, need a non-zero width here:
+		 * the value goes straight into q6adm_open() and the ADM
+		 * rejects a COPP with bits_per_sample = 0, so the stream
+		 * never registers and the backend stays silent.
+		 */
+		session->bits_per_sample = 32;
 		break;
 	default:
 		break;
