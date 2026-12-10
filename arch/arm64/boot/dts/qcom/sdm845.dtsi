@@ -13,6 +13,7 @@
 #include <dt-bindings/clock/qcom,lpass-sdm845.h>
 #include <dt-bindings/clock/qcom,rpmh.h>
 #include <dt-bindings/clock/qcom,videocc-sdm845.h>
+#include <dt-bindings/sound/qcom,q6asm.h>
 #include <dt-bindings/dma/qcom-gpi.h>
 #include <dt-bindings/firmware/qcom,scm.h>
 #include <dt-bindings/gpio/gpio.h>
@@ -964,6 +965,31 @@
 						#size-cells = <0>;
 						#sound-dai-cells = <1>;
 						iommus = <&apps_smmu 0x1821 0x0>;
+
+						dai@0 {
+							reg = <MSM_FRONTEND_DAI_MULTIMEDIA1>;
+						};
+						dai@1 {
+							reg = <MSM_FRONTEND_DAI_MULTIMEDIA2>;
+						};
+						dai@2 {
+							reg = <MSM_FRONTEND_DAI_MULTIMEDIA3>;
+						};
+						dai@3 {
+							reg = <MSM_FRONTEND_DAI_MULTIMEDIA4>;
+						};
+						dai@4 {
+							reg = <MSM_FRONTEND_DAI_MULTIMEDIA5>;
+						};
+						dai@5 {
+							reg = <MSM_FRONTEND_DAI_MULTIMEDIA6>;
+						};
+						dai@6 {
+							reg = <MSM_FRONTEND_DAI_MULTIMEDIA7>;
+						};
+						dai@7 {
+							reg = <MSM_FRONTEND_DAI_MULTIMEDIA8>;
+						};
 					};
 				};
 
@@ -3357,6 +3383,35 @@
 					pins = "gpio84";
 					function = "qup15";
 				};
+			};
+
+			tert_mi2s_sleep: tert-mi2s-sleep-state {
+				pins = "gpio75", "gpio76";
+				function = "gpio";
+				drive-strength = <2>;
+				bias-pull-down;
+			};
+
+			tert_mi2s_active: tert-mi2s-active-state {
+				pins = "gpio75", "gpio76";
+				function = "ter_mi2s";
+				drive-strength = <8>;
+				bias-disable;
+				output-high;
+			};
+
+			tert_mi2s_sd1_sleep: tert-mi2s-sd1-sleep-state {
+				pins = "gpio78";
+				function = "gpio";
+				drive-strength = <2>;
+				bias-pull-down;
+			};
+
+			tert_mi2s_sd1_active: tert-mi2s-sd1-active-state {
+				pins = "gpio78";
+				function = "ter_mi2s";
+				drive-strength = <8>;
+				bias-disable;
 			};
 
 			quat_mi2s_sleep: quat-mi2s-sleep-state {
