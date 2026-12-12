@@ -29,7 +29,7 @@
 	status = "okay";
 
 	touchscreen@49 {
-		compatible = "st,stmfts";
+		compatible = "st,stmfts5";
 		reg = <0x49>;
 
 		pinctrl-0 = <&touchscreen_irq_n>, <&touchscreen_reset>;
