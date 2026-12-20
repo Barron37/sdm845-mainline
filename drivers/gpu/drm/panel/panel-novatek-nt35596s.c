@@ -476,8 +476,6 @@ static int nt35596s_panel_add(struct nt35596s_panel *pinfo)
 		return dev_err_probe(dev, PTR_ERR(pinfo->reset_gpio),
 				     "failed to get reset gpio from DT\n");
 
-	drm_panel_init(&pinfo->base, dev, &panel_funcs, DRM_MODE_CONNECTOR_DSI);
-
 	drm_panel_add(&pinfo->base);
 
 	return 0;
